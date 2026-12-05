@@ -1,0 +1,8 @@
+{
+  "name": "JOY PERSONAL FINANCE PRO",
+  "description": "Premium personal financial management system for MD JOY HOSSEN to track income, expenses, accounts, budgets, and savings goals in MYR, BDT, and USD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

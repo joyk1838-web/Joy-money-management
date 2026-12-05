@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "userProfile": {
+      "title": "UserProfile",
+      "description": "User settings, preferences, custom categories, annual goal target, and exchange rates",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "appName": { "type": "string", "maxLength": 100 },
+        "primaryCurrency": { "type": "string", "enum": ["MYR", "BDT", "USD"] },
+        "exchangeRates": { "type": "object" },
+        "theme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "annualGoalTargetBDT": { "type": "number" },
+        "annualGoalYear": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "name", "primaryCurrency"]
+    },
+    "transaction": {
+      "title": "Transaction",
+      "description": "Income, expense, or transfer record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["income", "expense", "transfer"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "category": { "type": "string", "maxLength": 100 },
+        "paymentMethod": { "type": "string", "maxLength": 100 },
+        "account": { "type": "string", "maxLength": 100 },
+        "toAccount": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "receiptUrl": { "type": "string", "maxLength": 500000 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "type", "date", "amount", "currency", "category", "account"]
+    },
+    "salaryRecord": {
+      "title": "SalaryRecord",
+      "description": "Monthly job salary breakdown with bonus, overtime, and allowances",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "employer": { "type": "string", "maxLength": 150 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "salaryMonth": { "type": "string", "maxLength": 20 },
+        "baseSalary": { "type": "number" },
+        "bonus": { "type": "number" },
+        "overtime": { "type": "number" },
+        "allowances": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "accountId": { "type": "string", "maxLength": 100 },
+        "paymentMethod": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "employer", "paymentDate", "salaryMonth", "totalAmount", "currency"]
+    },
+    "tradingRecord": {
+      "title": "TradingRecord",
+      "description": "Trading ledger separating capital deposits/withdrawals from realized profit and loss",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "platform": { "type": "string", "maxLength": 120 },
+        "tradingDate": { "type": "string", "maxLength": 20 },
+        "startingBalance": { "type": "number" },
+        "endingBalance": { "type": "number" },
+        "deposits": { "type": "number" },
+        "withdrawals": { "type": "number" },
+        "realizedProfit": { "type": "number" },
+        "realizedLoss": { "type": "number" },
+        "tradingFees": { "type": "number" },
+        "netResult": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "accountId": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "platform", "tradingDate", "netResult", "currency"]
+    },
+    "account": {
+      "title": "Account",
+      "description": "User financial account such as cash, bank, or e-wallet",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["cash", "bank", "ewallet", "other"] },
+        "currency": { "type": "string", "maxLength": 10 },
+        "initialBalance": { "type": "number" },
+        "color": { "type": "string", "maxLength": 30 },
+        "accountNumber": { "type": "string", "maxLength": 50 },
+        "institution": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "name", "type", "initialBalance", "currency"]
+    },
+    "budget": {
+      "title": "Budget",
+      "description": "Monthly budget limit for an expense category",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 100 },
+        "monthlyLimit": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "month": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "category", "monthlyLimit", "currency"]
+    },
+    "savingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Financial savings goal and target amount",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "goalName": { "type": "string", "maxLength": 150 },
+        "targetAmount": { "type": "number" },
+        "currentSavings": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "category": { "type": "string", "maxLength": 100 },
+        "color": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "goalName", "targetAmount", "currentSavings", "targetDate", "currency"]
+    },
+    "monthlyReport": {
+      "title": "MonthlyReportSnapshot",
+      "description": "Saved monthly financial statement snapshot",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "monthKey": { "type": "string", "maxLength": 20 },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "totalIncome": { "type": "number" },
+        "totalExpense": { "type": "number" },
+        "netSavings": { "type": "number" },
+        "generatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "monthKey", "year", "month", "currency", "totalIncome", "totalExpense", "netSavings"]
+    },
+    "receivable": {
+      "title": "Receivable",
+      "description": "Money lent out to other people that they owe to MD Joy Hossen",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "personName": { "type": "string", "maxLength": 100 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "dateGiven": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "amountReceived": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "purpose": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Pending", "Partially Paid", "Fully Paid", "Overdue"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "personName", "amount", "currency", "dateGiven", "dueDate", "status"]
+    },
+    "payable": {
+      "title": "Payable",
+      "description": "Money borrowed from lenders, friends, or institutions that MD Joy Hossen owes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "lenderName": { "type": "string", "maxLength": 100 },
+        "lenderCategory": { "type": "string", "maxLength": 50 },
+        "loanAccountRef": { "type": "string", "maxLength": 100 },
+        "loanAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "loanDate": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "nextPaymentDate": { "type": "string", "maxLength": 20 },
+        "amountRepaid": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "totalRepaymentAmount": { "type": "number" },
+        "interestRate": { "type": "number" },
+        "monthlyInstallment": { "type": "number" },
+        "interestPaid": { "type": "number" },
+        "feesPaid": { "type": "number" },
+        "remainingInterestAndFees": { "type": "number" },
+        "purpose": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Active", "Partially Repaid", "Fully Paid", "Overdue"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "lenderName", "loanAmount", "currency", "loanDate", "dueDate", "status"]
+    },
+    "loanPayment": {
+      "title": "LoanPayment",
+      "description": "Payment installment on a receivable or payable",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["receivable_payment", "payable_repayment"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "personOrLender": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "principalAmount": { "type": "number" },
+        "interestAmount": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "linkedExpenseId": { "type": "string", "maxLength": 128 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "paymentMethod": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "type", "referenceId", "personOrLender", "amount", "currency", "paymentDate"]
+    },
+    "loanReminder": {
+      "title": "LoanReminder",
+      "description": "Notification reminder for loan repayment and receivables collection",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "referenceType": { "type": "string", "enum": ["receivable", "payable"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["upcoming", "overdue", "settled"] }
+      },
+      "required": ["id", "userId", "referenceId", "referenceType", "title", "dueDate", "amount", "currency"]
+    }
+  },
+  "firestore": {
+    "/cloud_finance/{workspaceId}/transactions/{txnId}": {
+      "schema": "transaction",
+      "description": "Unified income, expense, and transfer ledger"
+    },
+    "/cloud_finance/{workspaceId}/income/{incomeId}": {
+      "schema": "transaction",
+      "description": "Dedicated income records ledger"
+    },
+    "/cloud_finance/{workspaceId}/expenses/{expenseId}": {
+      "schema": "transaction",
+      "description": "Dedicated expense records ledger (including loan interest/fee expenses)"
+    },
+    "/cloud_finance/{workspaceId}/salaryRecords/{salaryId}": {
+      "schema": "salaryRecord",
+      "description": "Job salary payment history and allowances"
+    },
+    "/cloud_finance/{workspaceId}/tradingRecords/{tradingId}": {
+      "schema": "tradingRecord",
+      "description": "Trading realized profit/loss ledger separate from capital transfers"
+    },
+    "/cloud_finance/{workspaceId}/accounts/{accId}": {
+      "schema": "account",
+      "description": "Bank, cash, e-wallet, and trading accounts"
+    },
+    "/cloud_finance/{workspaceId}/budgets/{budgetId}": {
+      "schema": "budget",
+      "description": "Monthly category budgets"
+    },
+    "/cloud_finance/{workspaceId}/goals/{goalId}": {
+      "schema": "savingsGoal",
+      "description": "Savings goals"
+    },
+    "/cloud_finance/{workspaceId}/savingsGoals/{goalId}": {
+      "schema": "savingsGoal",
+      "description": "Savings goals mirror collection"
+    },
+    "/cloud_finance/{workspaceId}/monthlyReports/{reportId}": {
+      "schema": "monthlyReport",
+      "description": "Saved monthly financial statement snapshots"
+    },
+    "/cloud_finance/{workspaceId}/receivables/{receivableId}": {
+      "schema": "receivable",
+      "description": "Money owed to user by others"
+    },
+    "/cloud_finance/{workspaceId}/payables/{payableId}": {
+      "schema": "payable",
+      "description": "Loans and debt owed by user to others"
+    },
+    "/cloud_finance/{workspaceId}/loanPayments/{paymentId}": {
+      "schema": "loanPayment",
+      "description": "Payment transactions for loans and receivables"
+    },
+    "/cloud_finance/{workspaceId}/loanReminders/{reminderId}": {
+      "schema": "loanReminder",
+      "description": "Loan and receivable due-date reminders"
+    }
+  }
+}

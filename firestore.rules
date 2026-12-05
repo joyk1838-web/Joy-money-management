@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.primaryCurrency in ['MYR', 'BDT', 'USD'] &&
+        (!('appName' in data) || (data.appName is string && data.appName.size() <= 100)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        (!('theme' in data) || data.theme in ['dark', 'light', 'system']) &&
+        (!('annualGoalTargetBDT' in data) || (data.annualGoalTargetBDT is number && data.annualGoalTargetBDT >= 0)) &&
+        (!('annualGoalYear' in data) || (data.annualGoalYear is number && data.annualGoalYear >= 2000 && data.annualGoalYear <= 2100));
+    }
+
+    function isValidTransaction(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.type in ['income', 'expense', 'transfer'] &&
+        data.date is string && data.date.size() <= 30 &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 20)) &&
+        data.amount is number && data.amount >= 0 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.category is string && data.category.size() <= 100 &&
+        data.account is string && data.account.size() <= 100 &&
+        (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 100)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500000));
+    }
+
+    function isValidSalaryRecord(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.employer is string && data.employer.size() > 0 && data.employer.size() <= 150 &&
+        data.paymentDate is string && data.paymentDate.size() <= 30 &&
+        data.salaryMonth is string && data.salaryMonth.size() <= 20 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidTradingRecord(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.platform is string && data.platform.size() > 0 && data.platform.size() <= 120 &&
+        data.tradingDate is string && data.tradingDate.size() <= 30 &&
+        data.netResult is number &&
+        data.currency is string && data.currency.size() <= 10 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidAccount(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.type in ['cash', 'bank', 'ewallet', 'other'] &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.initialBalance is number;
+    }
+
+    function isValidBudget(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        data.monthlyLimit is number && data.monthlyLimit >= 0 &&
+        data.currency is string && data.currency.size() <= 10;
+    }
+
+    function isValidGoal(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.goalName is string && data.goalName.size() > 0 && data.goalName.size() <= 150 &&
+        data.targetAmount is number && data.targetAmount > 0 &&
+        data.currentSavings is number && data.currentSavings >= 0 &&
+        data.targetDate is string && data.targetDate.size() <= 30 &&
+        data.currency is string && data.currency.size() <= 10;
+    }
+
+    function isValidMonthlyReport(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.monthKey is string && data.monthKey.size() <= 20 &&
+        data.year is number &&
+        data.month is number &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.totalIncome is number &&
+        data.totalExpense is number &&
+        data.netSavings is number;
+    }
+
+    function isValidReceivable(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.personName is string && data.personName.size() > 0 && data.personName.size() <= 100 &&
+        data.amount is number && data.amount > 0 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.dateGiven is string && data.dateGiven.size() <= 30 &&
+        data.dueDate is string && data.dueDate.size() <= 30 &&
+        data.status in ['Pending', 'Partially Paid', 'Fully Paid', 'Overdue'];
+    }
+
+    function isValidPayable(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.lenderName is string && data.lenderName.size() > 0 && data.lenderName.size() <= 100 &&
+        data.loanAmount is number && data.loanAmount > 0 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.loanDate is string && data.loanDate.size() <= 30 &&
+        data.dueDate is string && data.dueDate.size() <= 30 &&
+        data.status in ['Active', 'Partially Repaid', 'Fully Paid', 'Overdue'];
+    }
+
+    function isValidLoanPayment(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.type in ['receivable_payment', 'payable_repayment'] &&
+        data.referenceId is string && data.referenceId.size() <= 128 &&
+        data.amount is number && data.amount > 0 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.paymentDate is string && data.paymentDate.size() <= 30;
+    }
+
+    function isValidLoanReminder(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.referenceId is string && data.referenceId.size() <= 128 &&
+        data.referenceType in ['receivable', 'payable'] &&
+        data.dueDate is string && data.dueDate.size() <= 30 &&
+        data.amount is number && data.amount >= 0 &&
+        data.currency is string && data.currency.size() <= 10;
+    }
+
+    // Centralized Live Cloud Finance System (One Central Database Across All Devices)
+    match /cloud_finance/{workspaceId} {
+      allow get: if isValidId(workspaceId);
+      allow create, update: if isValidId(workspaceId) && isValidUserProfile(request.resource.data);
+      allow delete: if false;
+
+      match /transactions/{txnId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(txnId) && isValidTransaction(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(txnId);
+      }
+
+      match /income/{incomeId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(incomeId) && isValidTransaction(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(incomeId);
+      }
+
+      match /expenses/{expenseId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(expenseId) && isValidTransaction(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(expenseId);
+      }
+
+      match /salaryRecords/{salaryId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(salaryId) && isValidSalaryRecord(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(salaryId);
+      }
+
+      match /tradingRecords/{tradingId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(tradingId) && isValidTradingRecord(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(tradingId);
+      }
+
+      match /accounts/{accId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(accId) && isValidAccount(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(accId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(budgetId) && isValidBudget(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(budgetId);
+      }
+
+      match /goals/{goalId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(goalId) && isValidGoal(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(goalId);
+      }
+
+      match /savingsGoals/{goalId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(goalId) && isValidGoal(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(goalId);
+      }
+
+      match /monthlyReports/{reportId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(reportId) && isValidMonthlyReport(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(reportId);
+      }
+
+      // Receivables (Money I Will Receive)
+      match /receivables/{recId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(recId) && isValidReceivable(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(recId);
+      }
+
+      // Payables (My Loans)
+      match /payables/{payId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(payId) && isValidPayable(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(payId);
+      }
+
+      // Loan Payments Sub-ledger
+      match /loanPayments/{paymId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(paymId) && isValidLoanPayment(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(paymId);
+      }
+
+      // Loan Reminders
+      match /loanReminders/{remId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(remId) && isValidLoanReminder(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(remId);
+      }
+    }
+
+    // User-specific documents (backward compatibility)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create, update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /{allSubcollections=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+  }
+}
