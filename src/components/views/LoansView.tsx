@@ -13,15 +13,12 @@ import {
   Search,
   Download,
   FileSpreadsheet,
-  Trash2,
-  Edit2,
   Bell,
   ChevronRight,
   Users,
   Building2,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { Payable, Receivable } from '../../types/finance';
 import { formatCurrency } from '../../utils/currency';
 import { LoanCharts } from '../charts/LoanCharts';
 import { BankLogo } from '../common/BankLogo';
@@ -39,9 +36,6 @@ export const LoansView: React.FC = () => {
     borrowerRegister,
     loanSummary,
     displayCurrency,
-    deleteReceivable,
-    deletePayable,
-    deleteLoanPayment,
   } = useFinance();
 
   const [activeTab, setActiveTab] = useState<
@@ -52,10 +46,7 @@ export const LoansView: React.FC = () => {
 
   // Modals state
   const [isRecModalOpen, setIsRecModalOpen] = useState(false);
-  const [editingRec, setEditingRec] = useState<Receivable | null>(null);
-
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
-  const [editingPay, setEditingPay] = useState<Payable | null>(null);
 
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentModalType, setPaymentModalType] = useState<
@@ -323,10 +314,7 @@ export const LoansView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEditingRec(null);
-              setIsRecModalOpen(true);
-            }}
+            onClick={() => setIsRecModalOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -334,10 +322,7 @@ export const LoansView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEditingPay(null);
-              setIsPayModalOpen(true);
-            }}
+            onClick={() => setIsPayModalOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -739,25 +724,6 @@ export const LoansView: React.FC = () => {
                           <span className="font-mono text-[10px] text-slate-400">{rec.id}</span>
                         </div>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRec(rec);
-                              setIsRecModalOpen(true);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteReceivable(rec.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </div>
 
                       <div className="space-y-1 mb-3">
@@ -1025,25 +991,6 @@ export const LoansView: React.FC = () => {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingPay(pay);
-                              setIsPayModalOpen(true);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deletePayable(pay.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </div>
 
                       <div className="space-y-1 mb-3">
@@ -1179,13 +1126,12 @@ export const LoansView: React.FC = () => {
                   <th className="py-3 px-4 text-right">Principal</th>
                   <th className="py-3 px-4 text-right">Interest / Fees</th>
                   <th className="py-3 px-4 text-right">Total Cash</th>
-                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loanPayments.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-slate-400">
+                    <td colSpan={7} className="py-10 text-center text-slate-400">
                       No payments recorded yet.
                     </td>
                   </tr>
@@ -1243,15 +1189,6 @@ export const LoansView: React.FC = () => {
                             {lp.type === 'receivable_payment' ? '+' : '-'}{' '}
                             {formatCurrency(lp.amount, lp.currency)}
                           </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => deleteLoanPayment(lp.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </td>
                       </tr>
                     );
@@ -1360,13 +1297,13 @@ export const LoansView: React.FC = () => {
       <ReceivableModal
         isOpen={isRecModalOpen}
         onClose={() => setIsRecModalOpen(false)}
-        editItem={editingRec}
+        editItem={null}
       />
 
       <PayableModal
         isOpen={isPayModalOpen}
         onClose={() => setIsPayModalOpen(false)}
-        editItem={editingPay}
+        editItem={null}
       />
 
       <LoanPaymentModal

@@ -5,8 +5,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   RefreshCw,
-  Trash2,
-  Edit2,
   X,
   Download,
   Image as ImageIcon,
@@ -14,19 +12,17 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { Transaction, TransactionType } from '../../types/finance';
+import { TransactionType } from '../../types/finance';
 import { formatCurrency } from '../../utils/currency';
 import { exportTransactionsToExcel } from '../../utils/exportUtils';
 import { BankLogo } from '../common/BankLogo';
 
 interface TransactionsViewProps {
   onOpenAddModal: (type?: TransactionType) => void;
-  onEditTransaction: (txn: Transaction) => void;
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onOpenAddModal,
-  onEditTransaction,
 }) => {
   const {
     transactions,
@@ -35,7 +31,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     displayCurrency,
     allExpenseCategories,
     allIncomeCategories,
-    deleteTransaction,
   } = useFinance();
 
   const [activeTab, setActiveTab] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');
@@ -48,7 +43,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [selectedAccount, setSelectedAccount] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const weekAgoStr = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -120,11 +114,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     transactions.forEach((t) => set.add(t.category));
     return Array.from(set);
   }, [transactions, allIncomeCategories, allExpenseCategories]);
-
-  const handleDelete = async (id: string) => {
-    await deleteTransaction(id);
-    setConfirmDeleteId(null);
-  };
 
   const windowIncome =
     summaryWindow === 'daily'
@@ -421,13 +410,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <th className="py-3.5 px-4">Account &amp; Method</th>
                 <th className="py-3.5 px-4 text-right">Amount</th>
                 <th className="py-3.5 px-4 text-center">Receipt</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
               {filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
                     No records matched your current filters. Use Quick Add Income or Quick Add Expense above!
                   </td>
                 </tr>
@@ -529,27 +517,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <span className="text-slate-300 dark:text-slate-700 text-xs">-</span>
                         )}
                       </td>
-
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onEditTransaction(txn)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            title="Edit"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(txn.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   );
                 })
@@ -578,39 +545,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               alt="Receipt"
               className="max-h-[70vh] w-full object-contain rounded-2xl"
             />
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Delete Dialog */}
-      {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-2xl text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 mx-auto flex items-center justify-center">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Record</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Delete <span className="font-mono">{confirmDeleteId}</span>? This updates all live dashboards immediately.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-xs text-slate-700 dark:text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(confirmDeleteId)}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 font-semibold text-xs text-white"
-              >
-                Yes, Delete
-              </button>
-            </div>
           </div>
         </div>
       )}

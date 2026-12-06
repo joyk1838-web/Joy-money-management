@@ -2,27 +2,21 @@ import React, { useState, useMemo } from 'react';
 import {
   Layers,
   Plus,
-  Edit2,
-  Trash2,
-  Check,
-  X,
   ArrowUpRight,
   PieChart,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { EXPENSE_CATEGORIES, Transaction } from '../../types/finance';
+import { EXPENSE_CATEGORIES } from '../../types/finance';
 import { convertCurrency, formatCurrency } from '../../utils/currency';
 import { ExpenseBreakdownChart, getCategoryColor } from '../charts/ExpenseBreakdownChart';
 import { isTrueExpense } from '../../utils/financeCalculations';
 
 interface ExpensesCategoriesViewProps {
   onOpenAddExpense: (defaultCategory?: string) => void;
-  onEditTransaction: (txn: Transaction) => void;
 }
 
 export const ExpensesCategoriesView: React.FC<ExpensesCategoriesViewProps> = ({
   onOpenAddExpense,
-  onEditTransaction,
 }) => {
   const {
     allExpenseCategories,
@@ -34,14 +28,10 @@ export const ExpensesCategoriesView: React.FC<ExpensesCategoriesViewProps> = ({
     displayCurrency,
     exchangeRates,
     addCustomCategory,
-    renameCustomCategory,
-    deleteCustomCategory,
   } = useFinance();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [editingCat, setEditingCat] = useState<string | null>(null);
-  const [editingCatName, setEditingCatName] = useState('');
 
   const customCats = profile.customExpenseCategories || [];
 
@@ -165,7 +155,6 @@ export const ExpensesCategoriesView: React.FC<ExpensesCategoriesViewProps> = ({
             : 0;
           const budgetPct = budgetLimitDisplay > 0 ? (spent / budgetLimitDisplay) * 100 : 0;
           const txCount = monthlyExpenses.filter((t) => t.category === cat).length;
-          const isCustom = customCats.includes(cat) && !(EXPENSE_CATEGORIES as readonly string[]).includes(cat);
           const isSelected = selectedCategory === cat;
           const color = getCategoryColor(cat, idx);
 
@@ -185,63 +174,10 @@ export const ExpensesCategoriesView: React.FC<ExpensesCategoriesViewProps> = ({
                     className="w-3 h-3 rounded-full flex-shrink-0"
                     style={{ backgroundColor: color }}
                   />
-                  {editingCat === cat ? (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1 flex-1"
-                    >
-                      <input
-                        type="text"
-                        value={editingCatName}
-                        onChange={(e) => setEditingCatName(e.target.value)}
-                        className="w-full px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-emerald-500 text-xs font-bold"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await renameCustomCategory('expense', cat, editingCatName.toUpperCase());
-                          setEditingCat(null);
-                        }}
-                        className="p-1 text-emerald-500"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingCat(null)}
-                        className="p-1 text-slate-400"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <h4 className="text-xs font-black text-slate-900 dark:text-white truncate">
-                      {cat}
-                    </h4>
-                  )}
+                  <h4 className="text-xs font-black text-slate-900 dark:text-white truncate">
+                    {cat}
+                  </h4>
                 </div>
-
-                {isCustom && editingCat !== cat && (
-                  <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingCat(cat);
-                        setEditingCatName(cat);
-                      }}
-                      className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteCustomCategory('expense', cat)}
-                      className="p-1 text-slate-400 hover:text-rose-500"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                )}
               </div>
 
               <div className="text-xl font-black text-slate-900 dark:text-white">
@@ -340,8 +276,7 @@ export const ExpensesCategoriesView: React.FC<ExpensesCategoriesViewProps> = ({
             {selectedHistory.map((txn) => (
               <div
                 key={txn.id}
-                onClick={() => onEditTransaction(txn)}
-                className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 px-2 rounded-xl cursor-pointer"
+                className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 px-2 rounded-xl"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="p-2 rounded-xl bg-rose-500/10 text-rose-500 flex-shrink-0">

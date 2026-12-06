@@ -74,7 +74,6 @@ function FinanceApp() {
           {currentTab === 'dashboard' && (
             <DashboardView
               onOpenAddModal={handleOpenQuickAdd}
-              onSelectTransaction={handleEditTransaction}
               onNavigateToTab={setCurrentTab}
             />
           )}
@@ -82,21 +81,18 @@ function FinanceApp() {
           {currentTab === 'transactions' && (
             <TransactionsView
               onOpenAddModal={handleOpenQuickAdd}
-              onEditTransaction={handleEditTransaction}
             />
           )}
 
           {currentTab === 'income' && (
             <IncomeTradingView
               onOpenAddIncome={(defaultCat) => handleOpenQuickAdd('income', defaultCat)}
-              onEditTransaction={handleEditTransaction}
             />
           )}
 
           {currentTab === 'expenses' && (
             <ExpensesCategoriesView
               onOpenAddExpense={(defaultCat) => handleOpenQuickAdd('expense', defaultCat)}
-              onEditTransaction={handleEditTransaction}
             />
           )}
 
@@ -110,7 +106,9 @@ function FinanceApp() {
 
           {currentTab === 'reports' && <ReportsView />}
 
-          {currentTab === 'settings' && <SettingsView />}
+          {currentTab === 'settings' && (
+            <SettingsView onEditTransaction={handleEditTransaction} />
+          )}
         </div>
       </main>
 

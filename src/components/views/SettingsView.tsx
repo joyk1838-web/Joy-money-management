@@ -17,11 +17,16 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { useTheme } from '../../context/ThemeContext';
-import { CurrencyCode } from '../../types/finance';
+import { CurrencyCode, Transaction } from '../../types/finance';
 import { testConnection } from '../../lib/firebase';
 import { formatCurrency } from '../../utils/currency';
+import { DataManagementCenter } from '../settings/DataManagementCenter';
 
-export const SettingsView: React.FC = () => {
+interface SettingsViewProps {
+  onEditTransaction: (txn: Transaction) => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({ onEditTransaction }) => {
   const {
     profile,
     displayCurrency,
@@ -517,6 +522,9 @@ export const SettingsView: React.FC = () => {
           </button>
         </div>
       </form>
+
+      {/* Centralized Record Editing & Deletion System */}
+      <DataManagementCenter onEditTransaction={onEditTransaction} />
     </div>
   );
 };

@@ -4,21 +4,12 @@ import {
   TrendingUp,
   Sparkles,
   Plus,
-  Edit2,
-  Trash2,
   X,
   Target,
   Tag,
-  Check,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import {
-  CurrencyCode,
-  INCOME_CATEGORIES,
-  SalaryRecord,
-  TradingRecord,
-  Transaction,
-} from '../../types/finance';
+import { CurrencyCode } from '../../types/finance';
 import { convertCurrency, CURRENCY_SYMBOLS, formatCurrency } from '../../utils/currency';
 import { AnnualGoalCard } from '../common/AnnualGoalCard';
 import { BankLogo } from '../common/BankLogo';
@@ -26,12 +17,10 @@ import { isEligibleRealizedIncome } from '../../utils/financeCalculations';
 
 interface IncomeTradingViewProps {
   onOpenAddIncome: (defaultCategory?: string) => void;
-  onEditTransaction: (txn: Transaction) => void;
 }
 
 export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
   onOpenAddIncome,
-  onEditTransaction,
 }) => {
   const {
     accounts,
@@ -42,23 +31,15 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
     displayCurrency,
     exchangeRates,
     allIncomeCategories,
-    profile,
     addSalaryRecord,
-    updateSalaryRecord,
-    deleteSalaryRecord,
     addTradingRecord,
-    updateTradingRecord,
-    deleteTradingRecord,
     addCustomCategory,
-    renameCustomCategory,
-    deleteCustomCategory,
   } = useFinance();
 
   const [activeTab, setActiveTab] = useState<'goal' | 'salary' | 'trading' | 'other'>('goal');
 
   // Salary Modal State
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
-  const [editingSalary, setEditingSalary] = useState<SalaryRecord | null>(null);
   const [employer, setEmployer] = useState('');
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
   const [salaryMonth, setSalaryMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -72,7 +53,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
 
   // Trading Modal State
   const [isTradingModalOpen, setIsTradingModalOpen] = useState(false);
-  const [editingTrading, setEditingTrading] = useState<TradingRecord | null>(null);
   const [platform, setPlatform] = useState('Interactive Brokers / Deriv / Binance');
   const [tradingDate, setTradingDate] = useState(new Date().toISOString().split('T')[0]);
   const [startingBalance, setStartingBalance] = useState('');
@@ -90,10 +70,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
 
   // Custom Income Category Manager
   const [newIncomeCat, setNewIncomeCat] = useState('');
-  const [editingCat, setEditingCat] = useState<string | null>(null);
-  const [editingCatName, setEditingCatName] = useState('');
-
-  const customIncomeCats = profile.customIncomeCategories || [];
 
   // Summary Metrics
   const totalSalaryDisplay = salaryRecords.reduce(
@@ -118,7 +94,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
 
   // Handlers
   const openCreateSalary = () => {
-    setEditingSalary(null);
     setEmployer('');
     setPaymentDate(new Date().toISOString().split('T')[0]);
     setSalaryMonth(new Date().toISOString().slice(0, 7));
@@ -132,21 +107,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
     setIsSalaryModalOpen(true);
   };
 
-  const openEditSalary = (s: SalaryRecord) => {
-    setEditingSalary(s);
-    setEmployer(s.employer);
-    setPaymentDate(s.paymentDate);
-    setSalaryMonth(s.salaryMonth);
-    setBaseSalary(s.baseSalary.toString());
-    setBonus((s.bonus || 0).toString());
-    setOvertime((s.overtime || 0).toString());
-    setAllowances((s.allowances || 0).toString());
-    setSalCurrency(s.currency);
-    setSalAccountId(s.accountId || accounts[0]?.id || '');
-    setSalNotes(s.notes || '');
-    setIsSalaryModalOpen(true);
-  };
-
   const handleSaveSalary = async (e: React.FormEvent) => {
     e.preventDefault();
     const baseNum = parseFloat(baseSalary) || 0;
@@ -155,7 +115,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
     const allowNum = parseFloat(allowances) || 0;
     if (!employer.trim() || baseNum + bonusNum + otNum + allowNum <= 0) return;
 
-    const payload = {
+    await addSalaryRecord({
       employer: employer.trim(),
       paymentDate,
       salaryMonth,
@@ -166,18 +126,11 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
       currency: salCurrency,
       accountId: salAccountId,
       notes: salNotes.trim(),
-    };
-
-    if (editingSalary) {
-      await updateSalaryRecord(editingSalary.id, payload);
-    } else {
-      await addSalaryRecord(payload);
-    }
+    });
     setIsSalaryModalOpen(false);
   };
 
   const openCreateTrading = () => {
-    setEditingTrading(null);
     setPlatform('Exness / Binance / IBKR');
     setTradingDate(new Date().toISOString().split('T')[0]);
     setStartingBalance('0');
@@ -193,28 +146,11 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
     setIsTradingModalOpen(true);
   };
 
-  const openEditTrading = (t: TradingRecord) => {
-    setEditingTrading(t);
-    setPlatform(t.platform);
-    setTradingDate(t.tradingDate);
-    setStartingBalance(t.startingBalance.toString());
-    setEndingBalance(t.endingBalance.toString());
-    setDeposits((t.deposits || 0).toString());
-    setWithdrawals((t.withdrawals || 0).toString());
-    setRealizedProfit((t.realizedProfit || 0).toString());
-    setRealizedLoss((t.realizedLoss || 0).toString());
-    setTradingFees((t.tradingFees || 0).toString());
-    setTrCurrency(t.currency);
-    setTrAccountId(t.accountId || '');
-    setTrNotes(t.notes || '');
-    setIsTradingModalOpen(true);
-  };
-
   const handleSaveTrading = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!platform.trim()) return;
 
-    const payload = {
+    await addTradingRecord({
       platform: platform.trim(),
       tradingDate,
       startingBalance: parseFloat(startingBalance) || 0,
@@ -227,13 +163,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
       currency: trCurrency,
       accountId: trAccountId,
       notes: trNotes.trim(),
-    };
-
-    if (editingTrading) {
-      await updateTradingRecord(editingTrading.id, payload);
-    } else {
-      await addTradingRecord(payload);
-    }
+    });
     setIsTradingModalOpen(false);
   };
 
@@ -432,13 +362,12 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                     <th className="py-3 px-4 text-right">Base Salary</th>
                     <th className="py-3 px-4 text-right">Bonus / OT / Allow.</th>
                     <th className="py-3 px-4 text-right">Total Salary</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {salaryRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-400">
+                      <td colSpan={5} className="py-10 text-center text-slate-400">
                         No salary records yet. Click &quot;Add Salary Record&quot; to log your monthly payroll.
                       </td>
                     </tr>
@@ -460,24 +389,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                           </td>
                           <td className="py-3 px-4 text-right font-black text-emerald-600 dark:text-emerald-400">
                             +{formatCurrency(s.totalAmount, s.currency)}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => openEditSalary(s)}
-                                className="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-white rounded-lg"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteSalaryRecord(s.id)}
-                                className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
                           </td>
                         </tr>
                       );
@@ -551,13 +462,12 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                     <th className="py-3 px-4 text-right">Deposits / Withdrawals</th>
                     <th className="py-3 px-4 text-right">Profit / Loss / Fees</th>
                     <th className="py-3 px-4 text-right">Realized Net</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {tradingRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-400">
+                      <td colSpan={5} className="py-10 text-center text-slate-400">
                         No trading records yet. Deposits and withdrawals are tracked separately from realized profit &amp; loss.
                       </td>
                     </tr>
@@ -601,24 +511,6 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                             {formatCurrency(tr.netResult, tr.currency, { showSign: true })}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditTrading(tr)}
-                              className="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-white rounded-lg"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteTradingRecord(tr.id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
                       </tr>
                     ))
                   )}
@@ -658,73 +550,26 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
             </form>
 
             <div className="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs">
-              {allIncomeCategories.map((cat) => {
-                const isDefault = (INCOME_CATEGORIES as readonly string[]).includes(cat);
-                const isCustom = customIncomeCats.includes(cat);
+              {allIncomeCategories.map((cat) => (
+                <div
+                  key={cat}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+                >
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    {cat}
+                  </span>
 
-                return (
-                  <div
-                    key={cat}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
-                  >
-                    {editingCat === cat ? (
-                      <div className="flex items-center gap-1.5 flex-1 mr-2">
-                        <input
-                          type="text"
-                          value={editingCatName}
-                          onChange={(e) => setEditingCatName(e.target.value)}
-                          className="flex-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-500 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await renameCustomCategory('income', cat, editingCatName);
-                            setEditingCat(null);
-                          }}
-                          className="p-1 text-emerald-500"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                        {cat}
-                      </span>
-                    )}
-
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onOpenAddIncome(cat)}
-                        className="text-[10px] font-bold text-emerald-500 hover:underline mr-1"
-                      >
-                        + Add
-                      </button>
-                      {isCustom && !isDefault && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCat(cat);
-                              setEditingCatName(cat);
-                            }}
-                            className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteCustomCategory('income', cat)}
-                            className="p-1 text-slate-400 hover:text-rose-500"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAddIncome(cat)}
+                      className="text-[10px] font-bold text-emerald-500 hover:underline mr-1"
+                    >
+                      + Add
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -736,7 +581,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                   Business, Freelancing, Online &amp; Other Realized Income
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Click any entry to edit or inspect details
+                  Realized income entries credited toward your annual wealth target
                 </p>
               </div>
               <button
@@ -757,8 +602,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                 {otherIncomeTxns.map((txn) => (
                   <div
                     key={txn.id}
-                    onClick={() => onEditTransaction(txn)}
-                    className="py-3 flex items-center justify-between hover:bg-slate-50/80 dark:hover:bg-slate-800/40 px-2 rounded-xl cursor-pointer"
+                    className="py-3 flex items-center justify-between hover:bg-slate-50/80 dark:hover:bg-slate-800/40 px-2 rounded-xl"
                   >
                     <div>
                       <span className="font-bold text-slate-900 dark:text-white block">{txn.category}</span>
@@ -783,7 +627,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {editingSalary ? 'Edit Salary Record' : 'Log Job Salary'}
+                Log Job Salary
               </h3>
               <button type="button" onClick={() => setIsSalaryModalOpen(false)} className="p-1 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -927,7 +771,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                 type="submit"
                 className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-500/20"
               >
-                {editingSalary ? 'Save Salary Changes' : 'Save Salary Record'}
+                Save Salary Record
               </button>
             </form>
           </div>
@@ -941,7 +785,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {editingTrading ? 'Edit Trading Record' : 'Log Trading Income & Capital'}
+                  Log Trading Income & Capital
                 </h3>
                 <p className="text-[11px] text-slate-500">
                   Deposits &amp; withdrawals are isolated from realized profit/loss
@@ -1106,7 +950,7 @@ export const IncomeTradingView: React.FC<IncomeTradingViewProps> = ({
                 type="submit"
                 className="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md shadow-cyan-500/20"
               >
-                {editingTrading ? 'Save Trading Changes' : 'Save Trading Record'}
+                Save Trading Record
               </button>
             </form>
           </div>

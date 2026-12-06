@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Wallet,
   Building2,
@@ -6,40 +6,37 @@ import {
   Layers,
   Plus,
   RefreshCw,
-  Edit2,
-  Trash2,
   X,
-  CreditCard,
-  DollarSign,
-  TrendingUp,
-  ArrowRight,
+  MoreVertical,
+  History,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { Account, AccountType, CurrencyCode } from '../../types/finance';
 import { convertCurrency, formatCurrency } from '../../utils/currency';
 import { AnimatedNumber } from '../common/AnimatedNumber';
 import { BankLogo, isCimbEntity } from '../common/BankLogo';
+import { AccountHistoryModal } from '../modals/AccountHistoryModal';
 
 export const AccountsView: React.FC = () => {
   const {
     accounts,
     accountBalances,
+    transactions,
+    salaryRecords,
+    tradingRecords,
     displayCurrency,
     exchangeRates,
     addAccount,
-    updateAccount,
-    deleteAccount,
     addTransaction,
-    resetAllBalances,
   } = useFinance();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
+  const [openMenuAccountId, setOpenMenuAccountId] = useState<string | null>(null);
+  const [historyAccount, setHistoryAccount] = useState<Account | null>(null);
 
-  // Form states for Account Modal
+  // Form states for Create Account Modal
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('bank');
   const [currency, setCurrency] = useState<CurrencyCode>('MYR');
@@ -54,8 +51,14 @@ export const AccountsView: React.FC = () => {
   const [transferAmount, setTransferAmount] = useState('');
   const [transferNote, setTransferNote] = useState('');
 
+  useEffect(() => {
+    if (!openMenuAccountId) return;
+    const handleOutsideClick = () => setOpenMenuAccountId(null);
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, [openMenuAccountId]);
+
   const openCreateModal = () => {
-    setEditingAccount(null);
     setName('');
     setType('bank');
     setCurrency(displayCurrency);
@@ -66,45 +69,20 @@ export const AccountsView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (acc: Account) => {
-    setEditingAccount(acc);
-    setName(acc.name);
-    setType(acc.type);
-    setCurrency(acc.currency);
-    setInitialBalance(acc.initialBalance.toString());
-    setColor(acc.color || '#3B82F6');
-    setAccountNumber(acc.accountNumber || '');
-    setInstitution(acc.institution || '');
-    setIsModalOpen(true);
-  };
-
-  const handleSaveAccount = async (e: React.FormEvent) => {
+  const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     const balanceNum = parseFloat(initialBalance) || 0;
-
     if (!name.trim()) return;
 
-    if (editingAccount) {
-      await updateAccount(editingAccount.id, {
-        name,
-        type,
-        currency,
-        initialBalance: balanceNum,
-        color,
-        accountNumber,
-        institution,
-      });
-    } else {
-      await addAccount({
-        name,
-        type,
-        currency,
-        initialBalance: balanceNum,
-        color,
-        accountNumber,
-        institution,
-      });
-    }
+    await addAccount({
+      name,
+      type,
+      currency,
+      initialBalance: balanceNum,
+      color,
+      accountNumber,
+      institution,
+    });
 
     setIsModalOpen(false);
   };
@@ -136,6 +114,16 @@ export const AccountsView: React.FC = () => {
     setTransferNote('');
   };
 
+  const getAccountEntryCount = (acc: Account) => {
+    const match = (val?: string) => Boolean(val && (val === acc.id || val === acc.name));
+    const txnCount = transactions.filter(
+      (t) => match(t.account) || (t.type === 'transfer' && match(t.toAccount))
+    ).length;
+    const salCount = salaryRecords.filter((s) => match(s.accountId)).length;
+    const trCount = tradingRecords.filter((tr) => match(tr.accountId)).length;
+    return txnCount + salCount + trCount;
+  };
+
   const getAccountIcon = (t: AccountType) => {
     switch (t) {
       case 'cash':
@@ -159,20 +147,11 @@ export const AccountsView: React.FC = () => {
             Accounts &amp; Portfolios
           </h2>
           <p className="text-xs text-slate-500">
-            Track real-time balances across Cash, Bank Accounts, E-Wallets, and Trading
+            Track real-time balances across Cash, Bank Accounts, E-Wallets, and Trading. Use the 3-dot menu on any account to view its full transaction history.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setShowResetConfirm(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold border border-rose-500/20 transition-all"
-            title="Reset all balances to 0.00 and clear sample transactions"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete All Balance</span>
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -205,27 +184,30 @@ export const AccountsView: React.FC = () => {
           const balanceInDisplay = convertCurrency(balance, acc.currency, displayCurrency, exchangeRates);
           const hasBrandLogo = isCimbEntity(acc.name, acc.institution, acc.currency);
           const staggerClass = `stagger-${Math.min(10, idx + 1)}`;
+          const entryCount = getAccountEntryCount(acc);
+          const isMenuOpen = openMenuAccountId === acc.id;
 
           return (
             <div
               key={acc.id}
-              className={`relative overflow-hidden p-6 rounded-3xl surface-card surface-card-interactive animate-card-rise ${staggerClass} flex flex-col justify-between group`}
+              className={`relative overflow-visible p-6 rounded-3xl surface-card surface-card-interactive animate-card-rise ${staggerClass} flex flex-col justify-between group`}
             >
-              {/* Top Accent Strip */}
-              <div
-                className="absolute top-0 left-0 right-0 h-1.5"
-                style={{ backgroundColor: acc.color || '#3B82F6' }}
-              />
-              {/* Subtle Radial Sheen */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-12 -right-12 w-32 h-32 rounded-full opacity-[0.08] blur-2xl transition-opacity duration-300 group-hover:opacity-20"
-                style={{ backgroundColor: acc.color || '#3B82F6' }}
-              />
+              {/* Top Accent Strip (Clipped to top rounded corners) */}
+              <div className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden">
+                <div
+                  className="absolute top-0 left-0 right-0 h-1.5"
+                  style={{ backgroundColor: acc.color || '#3B82F6' }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute -top-12 -right-12 w-32 h-32 rounded-full opacity-[0.08] blur-2xl transition-opacity duration-300 group-hover:opacity-20"
+                  style={{ backgroundColor: acc.color || '#3B82F6' }}
+                />
+              </div>
 
-              <div>
+              <div className="relative">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     {hasBrandLogo ? (
                       <BankLogo
                         name={acc.name}
@@ -235,14 +217,14 @@ export const AccountsView: React.FC = () => {
                       />
                     ) : (
                       <span
-                        className="p-2.5 rounded-2xl text-white shadow-xs"
+                        className="p-2.5 rounded-2xl text-white shadow-xs flex-shrink-0"
                         style={{ backgroundColor: acc.color || '#3B82F6' }}
                       >
                         {getAccountIcon(acc.type)}
                       </span>
                     )}
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                         {acc.name}
                       </h4>
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -251,22 +233,60 @@ export const AccountsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  {/* 3-Dot Action Menu */}
+                  <div className="relative flex-shrink-0">
                     <button
                       type="button"
-                      onClick={() => openEditModal(acc)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuAccountId(isMenuOpen ? null : acc.id);
+                      }}
+                      className="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
+                      aria-label={`Account options for ${acc.name}`}
+                      title="Account History & Options"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
+                      <MoreVertical className="w-4 h-4" />
                     </button>
-                    {accounts.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => deleteAccount(acc.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+
+                    {isMenuOpen && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 top-10 z-30 w-56 rounded-2xl bg-white dark:bg-[#0B1722] border border-slate-200 dark:border-sky-200/15 shadow-2xl p-1.5 space-y-0.5 animate-in fade-in"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuAccountId(null);
+                            setHistoryAccount(acc);
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-sky-500/10 hover:text-sky-600 dark:hover:text-sky-300 transition-colors text-left"
+                        >
+                          <span className="flex items-center gap-2">
+                            <History className="w-3.5 h-3.5 text-sky-500" />
+                            <span>Transaction History</span>
+                          </span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                            {entryCount}
+                          </span>
+                        </button>
+
+                        {accounts.length >= 2 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuAccountId(null);
+                              setFromAccId(acc.id);
+                              const other = accounts.find((a) => a.id !== acc.id);
+                              if (other) setToAccId(other.id);
+                              setIsTransferOpen(true);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-500 transition-colors text-left"
+                          >
+                            <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-500" />
+                            <span>Transfer From Account</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -277,14 +297,9 @@ export const AccountsView: React.FC = () => {
                     <span className="text-xs text-slate-400 font-medium">
                       Current Balance
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(acc)}
-                      className="text-[11px] font-bold text-emerald-500 hover:text-emerald-400 hover:underline flex items-center gap-1"
-                    >
-                      <Edit2 className="w-2.5 h-2.5" />
-                      <span>Set Balance</span>
-                    </button>
+                    <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                      {entryCount} {entryCount === 1 ? 'record' : 'records'}
+                    </span>
                   </div>
                   <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 tabular-nums">
                     <AnimatedNumber value={balance} currency={acc.currency} />
@@ -298,7 +313,7 @@ export const AccountsView: React.FC = () => {
               </div>
 
               {/* Account Meta Footer */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+              <div className="relative pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
                 <span>{acc.institution || 'Personal Account'}</span>
                 {acc.accountNumber && (
                   <span className="font-mono text-slate-400">{acc.accountNumber}</span>
@@ -309,13 +324,19 @@ export const AccountsView: React.FC = () => {
         })}
       </div>
 
-      {/* Account Create/Edit Modal */}
+      {/* Account History Modal (Opened via 3-dot menu) */}
+      <AccountHistoryModal
+        account={historyAccount}
+        onClose={() => setHistoryAccount(null)}
+      />
+
+      {/* Account Create Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {editingAccount ? 'Edit Account' : 'Add New Account'}
+                Add New Account
               </h3>
               <button
                 type="button"
@@ -326,7 +347,7 @@ export const AccountsView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveAccount} className="space-y-3.5 text-xs">
+            <form onSubmit={handleCreateAccount} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-medium text-slate-400 mb-1">Account Name</label>
                 <input
@@ -432,7 +453,7 @@ export const AccountsView: React.FC = () => {
                   type="submit"
                   className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-500/20"
                 >
-                  {editingAccount ? 'Save Changes' : 'Create Account'}
+                  Create Account
                 </button>
               </div>
             </form>
@@ -528,58 +549,6 @@ export const AccountsView: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete All Balance Confirmation Modal */}
-      {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-modal-pop">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-2">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Delete All Balance & Start Clean?
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                This will reset all your account balances to <span className="font-bold text-slate-200">0.00</span>, delete all sample transactions, and clear all sample loans from the centralized cloud database so you can add your own real balances.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="button"
-                disabled={isResetting}
-                onClick={() => setShowResetConfirm(false)}
-                className="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isResetting}
-                onClick={async () => {
-                  setIsResetting(true);
-                  try {
-                    await resetAllBalances();
-                    setShowResetConfirm(false);
-                  } finally {
-                    setIsResetting(false);
-                  }
-                }}
-                className="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-lg shadow-rose-600/30 transition-all flex items-center justify-center gap-1.5"
-              >
-                {isResetting ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Resetting...</span>
-                  </>
-                ) : (
-                  <span>Yes, Delete All</span>
-                )}
-              </button>
-            </div>
           </div>
         </div>
       )}

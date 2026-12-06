@@ -26,17 +26,14 @@ import { AnnualGoalCard } from '../common/AnnualGoalCard';
 import { AnimatedNumber } from '../common/AnimatedNumber';
 import { BankLogo } from '../common/BankLogo';
 import { PerformanceMatrixCard } from '../common/PerformanceMatrixCard';
-import { Transaction } from '../../types/finance';
 
 interface DashboardViewProps {
   onOpenAddModal: (type?: 'income' | 'expense' | 'transfer', defaultCategory?: string) => void;
-  onSelectTransaction: (txn: Transaction) => void;
   onNavigateToTab: (tab: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAddModal,
-  onSelectTransaction,
   onNavigateToTab,
 }) => {
   const {
@@ -669,8 +666,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               return (
                 <div
                   key={txn.id}
-                  className="py-3.5 flex items-center justify-between gap-3 group hover:bg-slate-50/90 dark:hover:bg-slate-800/45 rounded-xl px-2.5 transition-all duration-150 hover:translate-x-0.5 cursor-pointer"
-                  onClick={() => onSelectTransaction(txn)}
+                  className="py-3.5 flex items-center justify-between gap-3 group hover:bg-slate-50/90 dark:hover:bg-slate-800/45 rounded-xl px-2.5 transition-all duration-150"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span

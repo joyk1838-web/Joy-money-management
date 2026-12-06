@@ -1,14 +1,8 @@
 import React, { useState } from 'react';
 import {
-  PiggyBank,
   Plus,
-  Calendar,
-  Sparkles,
-  Edit2,
-  Trash2,
   X,
   PlusCircle,
-  MinusCircle,
   Target,
   Trophy,
 } from 'lucide-react';
@@ -23,13 +17,10 @@ export const GoalsView: React.FC = () => {
     displayCurrency,
     exchangeRates,
     addGoal,
-    updateGoal,
-    deleteGoal,
     contributeToGoal,
   } = useFinance();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
 
   // Contribute / Withdraw modal
   const [actionGoal, setActionGoal] = useState<SavingsGoal | null>(null);
@@ -47,7 +38,6 @@ export const GoalsView: React.FC = () => {
   const [notes, setNotes] = useState('');
 
   const openCreateModal = () => {
-    setEditingGoal(null);
     setGoalName('');
     setTargetAmount('');
     setCurrentSavings('0');
@@ -59,48 +49,22 @@ export const GoalsView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (g: SavingsGoal) => {
-    setEditingGoal(g);
-    setGoalName(g.goalName);
-    setTargetAmount(g.targetAmount.toString());
-    setCurrentSavings(g.currentSavings.toString());
-    setTargetDate(g.targetDate);
-    setCurrency(g.currency);
-    setCategory(g.category || 'Savings');
-    setColor(g.color || '#10B981');
-    setNotes(g.notes || '');
-    setIsModalOpen(true);
-  };
-
   const handleSaveGoal = async (e: React.FormEvent) => {
     e.preventDefault();
     const target = parseFloat(targetAmount);
     const current = parseFloat(currentSavings) || 0;
     if (isNaN(target) || target <= 0 || !goalName.trim()) return;
 
-    if (editingGoal) {
-      await updateGoal(editingGoal.id, {
-        goalName,
-        targetAmount: target,
-        currentSavings: current,
-        targetDate,
-        currency,
-        category,
-        color,
-        notes,
-      });
-    } else {
-      await addGoal({
-        goalName,
-        targetAmount: target,
-        currentSavings: current,
-        targetDate,
-        currency,
-        category,
-        color,
-        notes,
-      });
-    }
+    await addGoal({
+      goalName,
+      targetAmount: target,
+      currentSavings: current,
+      targetDate,
+      currency,
+      category,
+      color,
+      notes,
+    });
 
     setIsModalOpen(false);
   };
@@ -194,22 +158,6 @@ export const GoalsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(goal)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteGoal(goal.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
 
                 {/* Progress Bar & Numbers */}
@@ -288,7 +236,7 @@ export const GoalsView: React.FC = () => {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {editingGoal ? 'Edit Savings Goal' : 'Create Savings Goal'}
+                Create Savings Goal
               </h3>
               <button
                 type="button"
@@ -411,7 +359,7 @@ export const GoalsView: React.FC = () => {
                   type="submit"
                   className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-500/20"
                 >
-                  {editingGoal ? 'Save Changes' : 'Create Goal'}
+                  Create Goal
                 </button>
               </div>
             </form>
