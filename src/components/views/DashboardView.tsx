@@ -17,6 +17,7 @@ import {
   CandlestickChart,
   Layers,
   FileBarChart2,
+  CheckCircle2,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency } from '../../utils/currency';
@@ -47,7 +48,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     tradingRecords,
     accounts,
     alerts,
+    habits,
+    habitLogs,
   } = useFinance();
+
+  const todayDateObj = new Date();
+  const todayKey = `${todayDateObj.getFullYear()}-${String(todayDateObj.getMonth() + 1).padStart(2, '0')}-${String(todayDateObj.getDate()).padStart(2, '0')}`;
+  const activeHabitsList = habits.filter((h) => h.active !== false);
+  const todayHabitCompletedIds = habitLogs[todayKey]?.completedIds || [];
+  const todayHabitDoneCount = activeHabitsList.filter((h) => todayHabitCompletedIds.includes(h.id)).length;
+  const todayHabitPercent =
+    activeHabitsList.length > 0 ? Math.round((todayHabitDoneCount / activeHabitsList.length) * 100) : 0;
 
   const recentTransactions = transactions.slice(0, 6);
   const hasAnyRecords =
@@ -632,6 +643,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
             <span className="text-[10px] text-slate-500 block mt-0.5">This month pace</span>
           </div>
+        </div>
+      </div>
+
+      {/* Daily Habit & Prayer Tracker Shortcut Card */}
+      <div
+        onClick={() => onNavigateToTab('habits')}
+        className="cursor-pointer p-5 rounded-3xl surface-card surface-card-interactive border border-emerald-500/20 hover:border-emerald-400/45 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center flex-shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                দৈনিক হ্যাবিট ও ৫ ওয়াক্ত নামাজ ট্র্যাকার
+              </h3>
+              <span className="text-[11px] font-black tabular-nums px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                {todayHabitDoneCount}/{activeHabitsList.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              আজকের অগ্রগতি {todayHabitPercent}% · নামাজ, পানি পান এবং আত্মনিয়ন্ত্রণ চেকলিস্ট দেখতে ক্লিক করুন
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 sm:w-56">
+          <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-500"
+              style={{ width: `${todayHabitPercent}%` }}
+            />
+          </div>
+          <span className="text-xs font-bold text-emerald-500 flex items-center gap-0.5 flex-shrink-0">
+            Open <ChevronRight className="w-3.5 h-3.5" />
+          </span>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { User } from 'firebase/auth';
 import {
   collection,
@@ -9,6 +9,9 @@ import {
   onSnapshot,
   writeBatch,
   enableNetwork,
+  query,
+  orderBy,
+  limit,
 } from 'firebase/firestore';
 import { auth, db, signOut } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
@@ -18,9 +21,11 @@ import {
   BorrowerRegisterEntry,
   Budget,
   CurrencyCode,
+  DailyHabitLog,
   EXPENSE_CATEGORIES,
   ExchangeRates,
   FinancialSummary,
+  HabitItem,
   INCOME_CATEGORIES,
   LoanPayment,
   LoanReminder,
@@ -35,6 +40,7 @@ import {
   UserProfile,
 } from '../types/finance';
 import {
+  DEFAULT_HABITS,
   DEFAULT_USER_PROFILE,
   INITIAL_ACCOUNTS,
   INITIAL_BUDGETS,
@@ -168,6 +174,16 @@ interface FinanceContextType {
 
   deleteLoanPayment: (id: string) => Promise<void>;
 
+  // Habit Tracker
+  habits: HabitItem[];
+  habitLogs: Record<string, DailyHabitLog>;
+  toggleHabitForDate: (dateKey: string, habitId: string) => Promise<void>;
+  updateHabitDayExtras: (dateKey: string, extras: { waterCount?: number; notes?: string }) => Promise<void>;
+  addHabit: (habit: Omit<HabitItem, 'id' | 'userId' | 'order' | 'createdAt' | 'updatedAt'>) => Promise<string>;
+  updateHabit: (id: string, updates: Partial<HabitItem>) => Promise<void>;
+  deleteHabit: (id: string) => Promise<void>;
+  restoreDefaultHabits: () => Promise<void>;
+
   // Auth & Cloud Management
   logout: () => Promise<void>;
   seedCloudDatabase: () => Promise<void>;
@@ -199,7 +215,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [receivables, setReceivables] = useState<Receivable[]>(INITIAL_RECEIVABLES);
   const [payables, setPayables] = useState<Payable[]>(INITIAL_PAYABLES);
   const [loanPayments, setLoanPayments] = useState<LoanPayment[]>(INITIAL_LOAN_PAYMENTS);
+  const [habits, setHabits] = useState<HabitItem[]>(DEFAULT_HABITS);
+  const [habitLogs, setHabitLogs] = useState<Record<string, DailyHabitLog>>({});
   const [displayCurrency, setDisplayCurrencyState] = useState<CurrencyCode>('MYR');
+  const habitsInitAttemptedRef = useRef(false);
 
   const exchangeRates = profile.exchangeRates || DEFAULT_EXCHANGE_RATES;
 
@@ -305,12 +324,44 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const ref = doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'goals', goal.id);
         batch.set(ref, goal, { merge: true });
       }
+      for (const habit of DEFAULT_HABITS) {
+        const ref = doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', habit.id);
+        batch.set(ref, { ...habit, createdAt: new Date().toISOString() }, { merge: true });
+      }
+      batch.set(profileRef, { habitsInitialized: true }, { merge: true });
 
       await batch.commit();
       setSyncStatus('connected');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `cloud_finance/${CLOUD_WORKSPACE_ID}`);
       setSyncStatus('error');
+    }
+  }, []);
+
+  // One-time non-destructive initialization of default habits for existing cloud workspaces
+  const initializeDefaultHabitsIfNeeded = useCallback(async () => {
+    if (habitsInitAttemptedRef.current) return;
+    habitsInitAttemptedRef.current = true;
+    try {
+      const habitsSnap = await getDocs(
+        collection(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits')
+      );
+      const batch = writeBatch(db);
+      const nowIso = new Date().toISOString();
+      if (habitsSnap.empty) {
+        for (const habit of DEFAULT_HABITS) {
+          const ref = doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', habit.id);
+          batch.set(ref, cleanFirestoreData({ ...habit, createdAt: nowIso }), { merge: true });
+        }
+      }
+      batch.set(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID),
+        { habitsInitialized: true, updatedAt: nowIso },
+        { merge: true }
+      );
+      await batch.commit();
+    } catch (err) {
+      console.error('Default habits initialization deferred:', err);
     }
   }, []);
 
@@ -326,6 +377,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setProfile((prev) => ({ ...prev, ...data }));
           if (data.primaryCurrency) {
             setDisplayCurrencyState(data.primaryCurrency);
+          }
+          if (!data.habitsInitialized) {
+            initializeDefaultHabitsIfNeeded();
           }
         } else {
           seedCloudDatabase();
@@ -501,6 +555,44 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     );
 
+    const unsubHabits = onSnapshot(
+      collection(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits'),
+      (snapshot) => {
+        if (!snapshot.empty) {
+          const items: HabitItem[] = [];
+          snapshot.forEach((d) => items.push(d.data() as HabitItem));
+          items.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+          setHabits(items);
+        } else if (habitsInitAttemptedRef.current) {
+          setHabits([]);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, `cloud_finance/${CLOUD_WORKSPACE_ID}/habits`);
+      }
+    );
+
+    const unsubHabitLogs = onSnapshot(
+      query(
+        collection(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habitLogs'),
+        orderBy('date', 'desc'),
+        limit(400)
+      ),
+      (snapshot) => {
+        const logMap: Record<string, DailyHabitLog> = {};
+        snapshot.forEach((d) => {
+          const data = d.data() as DailyHabitLog;
+          if (data?.date) {
+            logMap[data.date] = data;
+          }
+        });
+        setHabitLogs(logMap);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, `cloud_finance/${CLOUD_WORKSPACE_ID}/habitLogs`);
+      }
+    );
+
     return () => {
       unsubProfile();
       unsubTxns();
@@ -516,8 +608,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       unsubRecs();
       unsubPays();
       unsubLoanPayments();
+      unsubHabits();
+      unsubHabitLogs();
     };
-  }, [seedCloudDatabase]);
+  }, [seedCloudDatabase, initializeDefaultHabitsIfNeeded]);
 
   const refreshCloudSync = async () => {
     setSyncStatus('syncing');
@@ -1320,6 +1414,172 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  // Habit Tracker CRUD & Daily Toggle
+  const toggleHabitForDate = async (dateKey: string, habitId: string) => {
+    setSyncStatus('syncing');
+    const existingLog = habitLogs[dateKey];
+    const currentIds = existingLog?.completedIds || [];
+    const isCompleted = currentIds.includes(habitId);
+    const nextIds = isCompleted
+      ? currentIds.filter((id) => id !== habitId)
+      : [...currentIds, habitId];
+
+    const payload: DailyHabitLog = {
+      date: dateKey,
+      userId: profile.userId || 'joy-default-user',
+      completedIds: nextIds,
+      ...(existingLog?.waterCount !== undefined ? { waterCount: existingLog.waterCount } : {}),
+      ...(existingLog?.notes !== undefined ? { notes: existingLog.notes } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Optimistic local state update
+    setHabitLogs((prev) => ({ ...prev, [dateKey]: payload }));
+    try {
+      await setDoc(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habitLogs', dateKey),
+        cleanFirestoreData(payload),
+        { merge: true }
+      );
+      setSyncStatus('connected');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habitLogs/${dateKey}`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
+  const updateHabitDayExtras = async (
+    dateKey: string,
+    extras: { waterCount?: number; notes?: string }
+  ) => {
+    setSyncStatus('syncing');
+    const existingLog = habitLogs[dateKey];
+    const payload: DailyHabitLog = {
+      date: dateKey,
+      userId: profile.userId || 'joy-default-user',
+      completedIds: existingLog?.completedIds || [],
+      ...(extras.waterCount !== undefined
+        ? { waterCount: Math.max(0, Math.min(50, extras.waterCount)) }
+        : existingLog?.waterCount !== undefined
+        ? { waterCount: existingLog.waterCount }
+        : {}),
+      ...(extras.notes !== undefined
+        ? { notes: extras.notes.slice(0, 1000) }
+        : existingLog?.notes !== undefined
+        ? { notes: existingLog.notes }
+        : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setHabitLogs((prev) => ({ ...prev, [dateKey]: payload }));
+    try {
+      await setDoc(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habitLogs', dateKey),
+        cleanFirestoreData(payload),
+        { merge: true }
+      );
+      setSyncStatus('connected');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habitLogs/${dateKey}`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
+  const addHabit = async (
+    habitData: Omit<HabitItem, 'id' | 'userId' | 'order' | 'createdAt' | 'updatedAt'>
+  ): Promise<string> => {
+    setSyncStatus('syncing');
+    const id = `HABIT-${Date.now()}`;
+    const maxOrder = habits.reduce((max, h) => Math.max(max, h.order || 0), 0);
+    const newHabit: HabitItem = {
+      id,
+      userId: profile.userId || 'joy-default-user',
+      title: habitData.title.trim(),
+      ...(habitData.subtitle?.trim() ? { subtitle: habitData.subtitle.trim() } : {}),
+      category: habitData.category || 'custom',
+      order: maxOrder + 1,
+      active: habitData.active ?? true,
+      ...(habitData.targetCount !== undefined ? { targetCount: habitData.targetCount } : {}),
+      ...(habitData.unit?.trim() ? { unit: habitData.unit.trim() } : {}),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      await setDoc(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', id),
+        cleanFirestoreData(newHabit)
+      );
+      setSyncStatus('connected');
+      return id;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habits/${id}`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
+  const updateHabit = async (id: string, updates: Partial<HabitItem>) => {
+    setSyncStatus('syncing');
+    const existing = habits.find((h) => h.id === id);
+    if (!existing) return;
+    const updated: HabitItem = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      userId: existing.userId || profile.userId || 'joy-default-user',
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      await setDoc(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', id),
+        cleanFirestoreData(updated),
+        { merge: true }
+      );
+      setSyncStatus('connected');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habits/${id}`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
+  const deleteHabit = async (id: string) => {
+    setSyncStatus('syncing');
+    try {
+      await deleteDoc(doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', id));
+      setSyncStatus('connected');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habits/${id}`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
+  const restoreDefaultHabits = async () => {
+    setSyncStatus('syncing');
+    try {
+      const batch = writeBatch(db);
+      const nowIso = new Date().toISOString();
+      for (const h of DEFAULT_HABITS) {
+        const ref = doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID, 'habits', h.id);
+        batch.set(ref, cleanFirestoreData({ ...h, createdAt: nowIso, updatedAt: nowIso }), { merge: true });
+      }
+      batch.set(
+        doc(db, 'cloud_finance', CLOUD_WORKSPACE_ID),
+        { habitsInitialized: true, updatedAt: nowIso },
+        { merge: true }
+      );
+      await batch.commit();
+      setSyncStatus('connected');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `cloud_finance/${CLOUD_WORKSPACE_ID}/habits`);
+      setSyncStatus('error');
+      throw err;
+    }
+  };
+
   // Account Balances (includes transactions + linked salary + trading deposits/withdrawals/realized P&L)
   const accountBalances = useMemo(
     () =>
@@ -1445,6 +1705,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     deletePayable,
     recordLoanPayment,
     deleteLoanPayment,
+
+    habits,
+    habitLogs,
+    toggleHabitForDate,
+    updateHabitDayExtras,
+    addHabit,
+    updateHabit,
+    deleteHabit,
+    restoreDefaultHabits,
 
     logout,
     seedCloudDatabase,

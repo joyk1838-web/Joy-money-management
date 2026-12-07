@@ -14,6 +14,7 @@
         "theme": { "type": "string", "enum": ["dark", "light", "system"] },
         "annualGoalTargetBDT": { "type": "number" },
         "annualGoalYear": { "type": "number" },
+        "habitsInitialized": { "type": "boolean" },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
@@ -256,6 +257,39 @@
         "status": { "type": "string", "enum": ["upcoming", "overdue", "settled"] }
       },
       "required": ["id", "userId", "referenceId", "referenceType", "title", "dueDate", "amount", "currency"]
+    },
+    "habit": {
+      "title": "HabitItem",
+      "description": "Daily habit definition including 5 daily prayers and self-discipline habits",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["prayer", "health", "self_control", "custom"] },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "targetCount": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "title", "category", "order", "active"]
+    },
+    "habitLog": {
+      "title": "DailyHabitLog",
+      "description": "Daily habit completion record keyed by YYYY-MM-DD",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "completedIds": { "type": "array" },
+        "waterCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["date", "userId", "completedIds"]
     }
   },
   "firestore": {
@@ -314,6 +348,14 @@
     "/cloud_finance/{workspaceId}/loanReminders/{reminderId}": {
       "schema": "loanReminder",
       "description": "Loan and receivable due-date reminders"
+    },
+    "/cloud_finance/{workspaceId}/habits/{habitId}": {
+      "schema": "habit",
+      "description": "Configured daily habits including 5 prayers and discipline goals"
+    },
+    "/cloud_finance/{workspaceId}/habitLogs/{dateKey}": {
+      "schema": "habitLog",
+      "description": "Daily habit completion records keyed by YYYY-MM-DD"
     }
   }
 }

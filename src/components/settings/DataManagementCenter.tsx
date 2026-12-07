@@ -12,6 +12,8 @@ import {
   X,
   Check,
   AlertTriangle,
+  CheckSquare,
+  RotateCcw,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import {
@@ -19,6 +21,8 @@ import {
   AccountType,
   Budget,
   CurrencyCode,
+  HabitCategory,
+  HabitItem,
   Payable,
   Receivable,
   SalaryRecord,
@@ -34,7 +38,7 @@ interface DataManagementCenterProps {
   onEditTransaction: (txn: Transaction) => void;
 }
 
-type ManagerTab = 'accounts' | 'transactions' | 'income' | 'loans' | 'planning';
+type ManagerTab = 'accounts' | 'transactions' | 'income' | 'loans' | 'planning' | 'habits';
 
 export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
   onEditTransaction,
@@ -50,6 +54,7 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
     loanPayments,
     budgets,
     goals,
+    habits,
     profile,
     allExpenseCategories,
     displayCurrency,
@@ -67,6 +72,9 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
     deleteBudget,
     updateGoal,
     deleteGoal,
+    updateHabit,
+    deleteHabit,
+    restoreDefaultHabits,
     renameCustomCategory,
     deleteCustomCategory,
   } = useFinance();
@@ -145,6 +153,16 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
     name: string;
     nextName: string;
   } | null>(null);
+
+  // Habit Edit Modal state
+  const [editingHabit, setEditingHabit] = useState<HabitItem | null>(null);
+  const [habTitle, setHabTitle] = useState('');
+  const [habSubtitle, setHabSubtitle] = useState('');
+  const [habCategory, setHabCategory] = useState<HabitCategory>('custom');
+  const [habOrder, setHabOrder] = useState('1');
+  const [habActive, setHabActive] = useState(true);
+  const [habTarget, setHabTarget] = useState('');
+  const [habUnit, setHabUnit] = useState('');
 
   const customExpenseCats = profile.customExpenseCategories || [];
   const customIncomeCats = profile.customIncomeCategories || [];
@@ -326,6 +344,34 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
     setEditingGoal(null);
   };
 
+  const openEditHabit = (h: HabitItem) => {
+    setEditingHabit(h);
+    setHabTitle(h.title);
+    setHabSubtitle(h.subtitle || '');
+    setHabCategory(h.category);
+    setHabOrder(String(h.order ?? 1));
+    setHabActive(h.active !== false);
+    setHabTarget(h.targetCount !== undefined ? String(h.targetCount) : '');
+    setHabUnit(h.unit || '');
+  };
+
+  const handleSaveHabit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHabit || !habTitle.trim()) return;
+    const parsedOrder = parseInt(habOrder, 10);
+    const parsedTarget = parseInt(habTarget, 10);
+    await updateHabit(editingHabit.id, {
+      title: habTitle.trim(),
+      subtitle: habSubtitle.trim() || undefined,
+      category: habCategory,
+      order: isNaN(parsedOrder) ? editingHabit.order : Math.max(0, parsedOrder),
+      active: habActive,
+      targetCount: !isNaN(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
+      unit: habUnit.trim() || undefined,
+    });
+    setEditingHabit(null);
+  };
+
   const tabs: { id: ManagerTab; label: string; count: number; icon: React.ReactNode }[] = [
     {
       id: 'accounts',
@@ -356,6 +402,12 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
       label: 'Budgets, Goals & Cats',
       count: budgets.length + goals.length + customExpenseCats.length + customIncomeCats.length,
       icon: <Layers className="w-3.5 h-3.5 text-indigo-500" />,
+    },
+    {
+      id: 'habits',
+      label: 'Habits',
+      count: habits.length,
+      icon: <CheckSquare className="w-3.5 h-3.5 text-emerald-500" />,
     },
   ];
 
@@ -1035,6 +1087,91 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
         </div>
       )}
 
+      {/* TAB 6: HABITS MANAGEMENT */}
+      {activeTab === 'habits' && (
+        <div className="space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-semibold text-slate-500">
+              Manage daily prayer, health, and self-control habits ({habits.length})
+            </span>
+            <button
+              type="button"
+              onClick={restoreDefaultHabits}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-bold transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Restore 8 Default Habits</span>
+            </button>
+          </div>
+
+          {habits.length === 0 ? (
+            <p className="py-6 text-center text-slate-400">
+              No habits configured. Click &quot;Restore 8 Default Habits&quot; above or add one in Habit Tracker.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {habits
+                .filter(
+                  (h) =>
+                    !q ||
+                    h.title.toLowerCase().includes(q) ||
+                    (h.subtitle || '').toLowerCase().includes(q) ||
+                    h.category.toLowerCase().includes(q)
+                )
+                .map((h) => (
+                  <div
+                    key={h.id}
+                    className="py-3 flex items-center justify-between gap-3 px-2.5 rounded-xl hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[10px] text-slate-400">#{h.order}</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{h.title}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 uppercase font-semibold">
+                          {h.category.replace('_', ' ')}
+                        </span>
+                        {!h.active && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 font-bold">
+                            Paused
+                          </span>
+                        )}
+                      </div>
+                      {h.subtitle && (
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{h.subtitle}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditHabit(h)}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 hover:text-sky-500 text-slate-700 dark:text-slate-200 font-semibold transition-colors"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestDelete(
+                            `Delete Habit "${h.title}"?`,
+                            'This habit will be removed from your daily checklist. Past daily completion logs remain intact.',
+                            () => deleteHabit(h.id)
+                          )
+                        }
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        title="Delete Habit"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* CONFIRM DELETE MODAL */}
       {pendingDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
@@ -1462,6 +1599,110 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
               <input type="text" value={goalNotes} onChange={(e) => setGoalNotes(e.target.value)} placeholder="Notes" className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white" />
               <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
                 Save Goal Changes
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT HABIT MODAL */}
+      {editingHabit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-modal-pop">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Edit Habit</h3>
+              <button
+                type="button"
+                onClick={() => setEditingHabit(null)}
+                className="p-1 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveHabit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">Habit Title</label>
+                <input
+                  type="text"
+                  required
+                  value={habTitle}
+                  onChange={(e) => setHabTitle(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">Subtitle / Description</label>
+                <input
+                  type="text"
+                  value={habSubtitle}
+                  onChange={(e) => setHabSubtitle(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">Category</label>
+                  <select
+                    value={habCategory}
+                    onChange={(e) => setHabCategory(e.target.value as HabitCategory)}
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  >
+                    <option value="prayer">Prayer</option>
+                    <option value="health">Health</option>
+                    <option value="self_control">Self Control</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">Sort Order</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={habOrder}
+                    onChange={(e) => setHabOrder(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">Daily Target (Optional)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={habTarget}
+                    onChange={(e) => setHabTarget(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">Unit (Optional)</label>
+                  <input
+                    type="text"
+                    value={habUnit}
+                    onChange={(e) => setHabUnit(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={habActive}
+                  onChange={(e) => setHabActive(e.target.checked)}
+                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  Active in daily checklist
+                </span>
+              </label>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+              >
+                Save Habit Changes
               </button>
             </form>
           </div>

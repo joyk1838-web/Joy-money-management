@@ -1,6 +1,7 @@
 import {
   Account,
   Budget,
+  HabitItem,
   LoanPayment,
   Payable,
   Receivable,
@@ -153,3 +154,81 @@ export const INITIAL_PAYABLES: Payable[] = [];
 
 // Initial Loan Payments History
 export const INITIAL_LOAN_PAYMENTS: LoanPayment[] = [];
+
+// Default Daily Habits (5 Prayers + Water + Self Control)
+export const DEFAULT_HABITS: HabitItem[] = [
+  {
+    id: 'HABIT-01',
+    userId: 'joy-default-user',
+    title: 'ফজর এর নামাজ',
+    subtitle: 'ভোরের ফরজ নামাজ সময়মতো আদায়',
+    category: 'prayer',
+    order: 1,
+    active: true,
+  },
+  {
+    id: 'HABIT-02',
+    userId: 'joy-default-user',
+    title: 'যোহর এর নামাজ',
+    subtitle: 'দুপুরের ফরজ নামাজ আদায়',
+    category: 'prayer',
+    order: 2,
+    active: true,
+  },
+  {
+    id: 'HABIT-03',
+    userId: 'joy-default-user',
+    title: 'আসর এর নামাজ',
+    subtitle: 'বিকালের ফরজ নামাজ আদায়',
+    category: 'prayer',
+    order: 3,
+    active: true,
+  },
+  {
+    id: 'HABIT-04',
+    userId: 'joy-default-user',
+    title: 'মাগরিব এর নামাজ',
+    subtitle: 'সন্ধ্যার ফরজ নামাজ আদায়',
+    category: 'prayer',
+    order: 4,
+    active: true,
+  },
+  {
+    id: 'HABIT-05',
+    userId: 'joy-default-user',
+    title: 'এশার নামাজ',
+    subtitle: 'রাতের ফরজ নামাজ আদায়',
+    category: 'prayer',
+    order: 5,
+    active: true,
+  },
+  {
+    id: 'HABIT-06',
+    userId: 'joy-default-user',
+    title: 'পানি পান করা',
+    subtitle: 'প্রতিদিন পর্যাপ্ত বিশুদ্ধ পানি পান',
+    category: 'health',
+    order: 6,
+    active: true,
+    targetCount: 8,
+    unit: 'গ্লাস',
+  },
+  {
+    id: 'HABIT-07',
+    userId: 'joy-default-user',
+    title: 'হস্তমৈথুন না করা',
+    subtitle: 'নিজেকে সংযত ও পবিত্র রাখা',
+    category: 'self_control',
+    order: 7,
+    active: true,
+  },
+  {
+    id: 'HABIT-08',
+    userId: 'joy-default-user',
+    title: 'খারাপ ভিডিও না দেখা',
+    subtitle: 'চোখ ও মনের হেফাজত করা',
+    category: 'self_control',
+    order: 8,
+    active: true,
+  },
+];

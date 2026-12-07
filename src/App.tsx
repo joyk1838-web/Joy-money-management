@@ -12,6 +12,7 @@ import { BudgetsView } from './components/views/BudgetsView';
 import { GoalsView } from './components/views/GoalsView';
 import { ReportsView } from './components/views/ReportsView';
 import { LoansView } from './components/views/LoansView';
+import { HabitTrackerView } from './components/views/HabitTrackerView';
 import { SettingsView } from './components/views/SettingsView';
 import { TransactionModal } from './components/modals/TransactionModal';
 import { AuthModal } from './components/auth/AuthModal';
@@ -103,6 +104,10 @@ function FinanceApp() {
           {currentTab === 'budgets' && <BudgetsView />}
 
           {currentTab === 'goals' && <GoalsView />}
+
+          {currentTab === 'habits' && (
+            <HabitTrackerView onNavigateToSettings={() => setCurrentTab('settings')} />
+          )}
 
           {currentTab === 'reports' && <ReportsView />}
 

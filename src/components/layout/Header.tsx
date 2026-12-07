@@ -15,6 +15,7 @@ import {
   LogOut,
   Target,
   Layers,
+  CheckSquare,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -56,6 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'accounts', label: 'Accounts', icon: Landmark },
     { id: 'budgets', label: 'Budgets', icon: PieChart },
     { id: 'goals', label: 'Savings Goals', icon: PiggyBank },
+    { id: 'habits', label: 'Habit Tracker', icon: CheckSquare },
     { id: 'reports', label: 'Reports Center', icon: FileBarChart2 },
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];

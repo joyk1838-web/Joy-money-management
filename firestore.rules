@@ -25,7 +25,8 @@ service cloud.firestore {
         (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
         (!('theme' in data) || data.theme in ['dark', 'light', 'system']) &&
         (!('annualGoalTargetBDT' in data) || (data.annualGoalTargetBDT is number && data.annualGoalTargetBDT >= 0)) &&
-        (!('annualGoalYear' in data) || (data.annualGoalYear is number && data.annualGoalYear >= 2000 && data.annualGoalYear <= 2100));
+        (!('annualGoalYear' in data) || (data.annualGoalYear is number && data.annualGoalYear >= 2000 && data.annualGoalYear <= 2100)) &&
+        (!('habitsInitialized' in data) || data.habitsInitialized is bool);
     }
 
     function isValidTransaction(data) {
@@ -135,6 +136,34 @@ service cloud.firestore {
         data.currency is string && data.currency.size() <= 10;
     }
 
+    function isValidHabit(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'category', 'order', 'active']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'subtitle', 'category', 'order', 'active', 'targetCount', 'unit', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200)) &&
+        data.category in ['prayer', 'health', 'self_control', 'custom'] &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.active is bool &&
+        (!('targetCount' in data) || (data.targetCount is number && data.targetCount >= 0 && data.targetCount <= 100)) &&
+        (!('unit' in data) || (data.unit is string && data.unit.size() <= 40)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidHabitLog(data) {
+      return data.keys().hasAll(['date', 'userId', 'completedIds']) &&
+        data.keys().hasOnly(['date', 'userId', 'completedIds', 'waterCount', 'notes', 'updatedAt']) &&
+        data.date is string && data.date.size() > 0 && data.date.size() <= 20 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.completedIds is list && data.completedIds.size() <= 100 &&
+        (data.completedIds.size() == 0 || data.completedIds[0] is string) &&
+        (!('waterCount' in data) || (data.waterCount is number && data.waterCount >= 0 && data.waterCount <= 50)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
     // Centralized Live Cloud Finance System (One Central Database Across All Devices)
     match /cloud_finance/{workspaceId} {
       allow get: if isValidId(workspaceId);
@@ -227,6 +256,20 @@ service cloud.firestore {
         allow get, list: if isValidId(workspaceId);
         allow create, update: if isValidId(workspaceId) && isValidId(remId) && isValidLoanReminder(request.resource.data);
         allow delete: if isValidId(workspaceId) && isValidId(remId);
+      }
+
+      // Daily Habits Definitions
+      match /habits/{habitId} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(habitId) && isValidHabit(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(habitId);
+      }
+
+      // Daily Habit Logs (one compact doc per YYYY-MM-DD)
+      match /habitLogs/{dateKey} {
+        allow get, list: if isValidId(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(dateKey) && isValidHabitLog(request.resource.data);
+        allow delete: if isValidId(workspaceId) && isValidId(dateKey);
       }
     }
 

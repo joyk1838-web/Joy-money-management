@@ -314,7 +314,33 @@ export interface UserProfile {
   customIncomeCategories?: string[];
   annualGoalTargetBDT?: number;
   annualGoalYear?: number;
+  habitsInitialized?: boolean;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export type HabitCategory = 'prayer' | 'health' | 'self_control' | 'custom';
+
+export interface HabitItem {
+  id: string;
+  userId: string;
+  title: string;
+  subtitle?: string;
+  category: HabitCategory;
+  order: number;
+  active: boolean;
+  targetCount?: number;
+  unit?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DailyHabitLog {
+  date: string; // YYYY-MM-DD
+  userId: string;
+  completedIds: string[];
+  waterCount?: number;
+  notes?: string;
   updatedAt?: string;
 }
 
